@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, 'Hiragino Sans', sans-serif);
+    background: transparent;
+    color: var(--color-text-primary);
+    padding: 1rem 0;
+  }
+  h2.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .app-header {
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+  .app-title {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+  .app-subtitle {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-top: 4px;
+  }
+  .main-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .camera-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    aspect-ratio: 4/3;
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+    background: #111;
+    border: 0.5px solid var(--color-border-tertiary);
+  }
+  #video {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  #overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0; left: 0;
+    transform: scaleX(-1);
+  }
+  .smile-meter {
+    width: 100%;
+    max-width: 480px;
+  }
+  .meter-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-bottom: 6px;
+  }
+  .meter-bar-bg {
+    height: 8px;
+    background: var(--color-background-secondary);
+    border-radius: 99px;
+    border: 0.5px solid var(--color-border-tertiary);
+    overflow: hidden;
+  }
+  #smile-fill {
+    height: 100%;
+    width: 0%;
+    background: #E24B4A;
+    border-radius: 99px;
+    transition: width 0.1s;
+  }
+  .status-badge {
+    display: inline-block;
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-weight: 500;
+    margin-top: 6px;
+    transition: all 0.2s;
+  }
+  .status-badge.idle { background: var(--color-background-secondary); color: var(--color-text-secondary); }
+  .status-badge.smiling { background: #FAECE7; color: #993C1D; }
+  .status-badge.captured { background: #EAF3DE; color: #3B6D11; }
+  .capture-hint {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    text-align: center;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 8px 18px;
+    border-radius: var(--border-radius-md);
+    border: 0.5px solid var(--color-border-secondary);
+    background: transparent;
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--color-background-secondary); }
+  button:active { transform: scale(0.98); }
+  button.primary {
+    background: #E24B4A;
+    color: #fff;
+    border-color: #E24B4A;
+    font-weight: 500;
+  }
+  button.primary:hover { background: #c43a3a; }
+
+  .collection-section {
+    width: 100%;
+    max-width: 480px;
+  }
+  .collection-header {
+    font-size: 15px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: var(--color-text-primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .collection-count {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    font-weight: 400;
+  }
+  #collection-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .photo-thumb {
+    aspect-ratio: 4/3;
+    border-radius: var(--border-radius-md);
+    overflow: hidden;
+    border: 0.5px solid var(--color-border-tertiary);
+    cursor: pointer;
+    position: relative;
+  }
+  .photo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .photo-thumb .timestamp {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,0.45);
+    color: #fff;
+    font-size: 10px;
+    text-align: center;
+    padding: 2px;
+  }
+  .photo-thumb .smile-score {
+    position: absolute;
+    top: 4px; right: 4px;
+    background: rgba(226,75,74,0.85);
+    color: #fff;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 99px;
+    font-weight: 500;
+  }
+  .empty-collection {
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    padding: 1.5rem;
+    border: 0.5px dashed var(--color-border-tertiary);
+    border-radius: var(--border-radius-md);
+  }
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    border-radius: var(--border-radius-lg);
+    transition: opacity 0.05s;
+  }
+  #start-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 2rem 1rem;
+    text-align: center;
+  }
+  .big-emoji-placeholder {
+    font-size: 48px;
+    line-height: 1;
+    background: var(--color-background-secondary);
+    border-radius: 50%;
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .start-desc {
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    max-width: 300px;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<h2 class="sr-only">笑顔でハの字眉毛カメラ — 笑顔を検出し眉毛をハの字に変形して写真を撮るアプリ</h2>
+
+<div class="app-header">
+  <div class="app-title">ハの字眉毛カメラ</div>
+  <div class="app-subtitle">笑顔になると眉毛がハの字に♡</div>
+</div>
+
+<div class="main-area">
+  <div id="start-screen">
+    <div class="big-emoji-placeholder" aria-hidden="true">
+      <svg width="48" height="40" viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="24" cy="22" rx="18" ry="16" fill="#FAECE7" stroke="#D85A30" stroke-width="1.5"/>
+        <circle cx="18" cy="19" r="2.5" fill="#D85A30"/>
+        <circle cx="30" cy="19" r="2.5" fill="#D85A30"/>
+        <path d="M17 27 Q24 33 31 27" stroke="#D85A30" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        <path d="M10 13 Q14 10 18 14" stroke="#D85A30" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <path d="M38 13 Q34 10 30 14" stroke="#D85A30" stroke-width="2" stroke-linecap="round" fill="none"/>
+      </svg>
+    </div>
+    <p class="start-desc">カメラを使って笑顔を検出します。笑うと眉毛がハの字に変形！スマイル度が高いときに自動でシャッターが切れます。</p>
+    <button class="primary" onclick="startCamera()">カメラを起動する</button>
+  </div>
+
+  <div id="camera-section" style="display:none; flex-direction:column; align-items:center; gap:12px; width:100%;">
+    <div class="camera-wrapper" id="cam-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="flash-overlay" id="flash"></div>
+    </div>
+
+    <div class="smile-meter">
+      <div class="meter-label">
+        <span>スマイル度</span>
+        <span id="smile-pct">0%</span>
+      </div>
+      <div class="meter-bar-bg"><div id="smile-fill"></div></div>
+      <div style="text-align:center; margin-top:6px;">
+        <span class="status-badge idle" id="status-badge">顔を映してください</span>
+      </div>
+    </div>
+
+    <p class="capture-hint">スマイル度 80% 以上で自動シャッター ／ 手動でも撮影できます</p>
+    <div class="btn-row">
+      <button onclick="manualCapture()">手動で撮影</button>
+      <button onclick="stopCamera()" style="color:var(--color-text-secondary)">カメラを停止</button>
+    </div>
+  </div>
+
+  <div class="collection-section">
+    <div class="collection-header">
+      <span>コレクション</span>
+      <span class="collection-count" id="col-count">0 枚</span>
+    </div>
+    <div id="collection-grid">
+      <div class="empty-collection" style="grid-column:1/-1">まだ写真がありません。笑って撮ってみよう！</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script>
+let faceMesh = null;
+let mpCamera = null;
+let videoEl, overlayEl, ctx;
+let lastSmile = 0;
+let autoCaptureTimeout = null;
+let lastAutoCaptureTime = 0;
+const AUTO_COOLDOWN = 3000;
+const photos = [];
+let faceLandmarks = null;
+
+function startCamera() {
+  document.getElementById('start-screen').style.display = 'none';
+  const camSection = document.getElementById('camera-section');
+  camSection.style.display = 'flex';
+
+  videoEl = document.getElementById('video');
+  overlayEl = document.getElementById('overlay');
+  ctx = overlayEl.getContext('2d');
+
+  initFaceMesh();
+}
+
+function initFaceMesh() {
+  faceMesh = new FaceMesh({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+  faceMesh.setOptions({
+    maxNumFaces: 1,
+    refineLandmarks: true,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+  faceMesh.onResults(onResults);
+
+  mpCamera = new Camera(videoEl, {
+    onFrame: async () => {
+      if (faceMesh) await faceMesh.send({image: videoEl});
+    },
+    width: 640,
+    height: 480
+  });
+  mpCamera.start();
+}
+
+function stopCamera() {
+  if (mpCamera) mpCamera.stop();
+  if (faceMesh) { faceMesh.close(); faceMesh = null; }
+  document.getElementById('camera-section').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'flex';
+}
+
+function onResults(results) {
+  const w = overlayEl.width = videoEl.videoWidth || 640;
+  const h = overlayEl.height = videoEl.videoHeight || 480;
+  ctx.clearRect(0, 0, w, h);
+
+  if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+    faceLandmarks = null;
+    setStatus('idle', '顔を映してください');
+    updateSmile(0);
+    return;
+  }
+
+  const lm = results.multiFaceLandmarks[0];
+  faceLandmarks = lm;
+
+  const smile = calcSmile(lm, w, h);
+  lastSmile = smile;
+  updateSmile(smile);
+
+  drawHaNoJiBrows(lm, w, h, smile);
+
+  if (smile >= 0.8) {
+    setStatus('smiling', '最高の笑顔！ハの字！');
+    const now = Date.now();
+    if (now - lastAutoCaptureTime > AUTO_COOLDOWN) {
+      lastAutoCaptureTime = now;
+      doCapture(smile);
+    }
+  } else if (smile >= 0.4) {
+    setStatus('smiling', 'もっと笑って！');
+  } else {
+    setStatus('idle', '笑ってみて！');
+  }
+}
+
+function calcSmile(lm, w, h) {
+  const leftCorner = lm[61];
+  const rightCorner = lm[291];
+  const topLip = lm[13];
+  const bottomLip = lm[14];
+  const leftCheek = lm[234];
+  const rightCheek = lm[454];
+
+  const mouthWidth = Math.abs(rightCorner.x - leftCorner.x);
+  const faceWidth = Math.abs(rightCheek.x - leftCheek.x);
+  const mouthOpen = Math.abs(bottomLip.y - topLip.y);
+  const faceHeight = Math.abs(lm[10].y - lm[152].y);
+
+  const widthRatio = mouthWidth / (faceWidth + 0.001);
+  const openRatio = mouthOpen / (faceHeight + 0.001);
+
+  const cornerUpLeft = leftCheek.y - leftCorner.y;
+  const cornerUpRight = rightCheek.y - rightCorner.y;
+  const cornerLift = ((cornerUpLeft + cornerUpRight) / 2) / (faceHeight + 0.001);
+
+  const smileScore = Math.min(1, Math.max(0,
+    (widthRatio - 0.3) * 3.0 + openRatio * 2.0 + cornerLift * 1.5
+  ));
+  return smileScore;
+}
+
+function drawHaNoJiBrows(lm, w, h, smileLevel) {
+  const leftBrowPts = [70, 63, 105, 66, 107];
+  const rightBrowPts = [300, 293, 334, 296, 336];
+
+  function getBrowCenter(indices) {
+    let sx = 0, sy = 0;
+    indices.forEach(i => { sx += lm[i].x * w; sy += lm[i].y * h; });
+    return { x: sx / indices.length, y: sy / indices.length };
+  }
+
+  const lc = getBrowCenter(leftBrowPts);
+  const rc = getBrowCenter(rightBrowPts);
+
+  const browLen = Math.abs(lm[leftBrowPts[leftBrowPts.length-1]].x * w - lm[leftBrowPts[0]].x * w) * 1.1;
+  const tilt = smileLevel * 0.45;
+
+  ctx.save();
+  ctx.strokeStyle = '#3C2010';
+  ctx.lineWidth = Math.max(2, (lm[leftBrowPts[2]].y * h - lm[10].y * h) * 0.12);
+  ctx.lineCap = 'round';
+
+  const alphaLevel = Math.min(1, 0.4 + smileLevel * 0.6);
+  ctx.globalAlpha = alphaLevel;
+
+  function drawBrow(cx, cy, direction) {
+    const half = browLen / 2;
+    const yOff = Math.sin(tilt) * half;
+    ctx.beginPath();
+    if (direction === 'left') {
+      ctx.moveTo(cx - half, cy - yOff * direction === 'left' ? yOff : -yOff);
+      ctx.lineTo(cx + half, cy + yOff);
+    } else {
+      ctx.moveTo(cx - half, cy + yOff);
+      ctx.lineTo(cx + half, cy - yOff);
+    }
+    ctx.stroke();
+  }
+
+  const lHalf = browLen / 2;
+  const rHalf = browLen / 2;
+  const lYOff = Math.sin(tilt) * lHalf * 1.2;
+  const rYOff = Math.sin(tilt) * rHalf * 1.2;
+
+  ctx.beginPath();
+  ctx.moveTo(lc.x - lHalf, lc.y - lYOff * 0.3);
+  ctx.lineTo(lc.x + lHalf, lc.y + lYOff);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(rc.x - rHalf, rc.y + rYOff);
+  ctx.lineTo(rc.x + rHalf, rc.y - rYOff * 0.3);
+  ctx.stroke();
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function updateSmile(v) {
+  const pct = Math.round(v * 100);
+  document.getElementById('smile-pct').textContent = pct + '%';
+  document.getElementById('smile-fill').style.width = pct + '%';
+}
+
+function setStatus(type, text) {
+  const el = document.getElementById('status-badge');
+  el.className = 'status-badge ' + type;
+  el.textContent = text;
+}
+
+function doCapture(smileScore) {
+  const flash = document.getElementById('flash');
+  flash.style.opacity = '1';
+  setTimeout(() => { flash.style.opacity = '0'; }, 150);
+
+  const tempCanvas = document.createElement('canvas');
+  const vc = videoEl;
+  tempCanvas.width = vc.videoWidth || 640;
+  tempCanvas.height = vc.videoHeight || 480;
+  const tCtx = tempCanvas.getContext('2d');
+  tCtx.scale(-1, 1);
+  tCtx.translate(-tempCanvas.width, 0);
+  tCtx.drawImage(vc, 0, 0);
+
+  if (faceLandmarks) {
+    tCtx.scale(-1, 1);
+    tCtx.translate(-tempCanvas.width, 0);
+    drawHaNoJiBrowsOnCanvas(tCtx, faceLandmarks, tempCanvas.width, tempCanvas.height, smileScore);
+  }
+
+  const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.85);
+  const now = new Date();
+  const ts = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + ':' + now.getSeconds().toString().padStart(2,'0');
+  photos.unshift({ url: dataUrl, time: ts, score: Math.round(smileScore * 100) });
+  renderCollection();
+  setStatus('captured', '撮れた！');
+}
+
+function drawHaNoJiBrowsOnCanvas(tCtx, lm, w, h, smileLevel) {
+  const leftBrowPts = [70, 63, 105, 66, 107];
+  const rightBrowPts = [300, 293, 334, 296, 336];
+
+  function getBrowCenter(indices) {
+    let sx = 0, sy = 0;
+    indices.forEach(i => { sx += lm[i].x * w; sy += lm[i].y * h; });
+    return { x: sx / indices.length, y: sy / indices.length };
+  }
+
+  const lc = getBrowCenter(leftBrowPts);
+  const rc = getBrowCenter(rightBrowPts);
+  const browLen = Math.abs(lm[leftBrowPts[leftBrowPts.length-1]].x * w - lm[leftBrowPts[0]].x * w) * 1.1;
+  const tilt = smileLevel * 0.45;
+
+  tCtx.save();
+  tCtx.strokeStyle = '#3C2010';
+  tCtx.lineWidth = Math.max(2, (lm[105].y * h - lm[10].y * h) * 0.12);
+  tCtx.lineCap = 'round';
+
+  const lHalf = browLen / 2;
+  const rHalf = browLen / 2;
+  const lYOff = Math.sin(tilt) * lHalf * 1.2;
+  const rYOff = Math.sin(tilt) * rHalf * 1.2;
+
+  const mirLC = { x: w - lc.x, y: lc.y };
+  const mirRC = { x: w - rc.x, y: rc.y };
+
+  tCtx.beginPath();
+  tCtx.moveTo(mirRC.x - rHalf, mirRC.y - rYOff * 0.3);
+  tCtx.lineTo(mirRC.x + rHalf, mirRC.y + rYOff);
+  tCtx.stroke();
+
+  tCtx.beginPath();
+  tCtx.moveTo(mirLC.x - lHalf, mirLC.y + lYOff);
+  tCtx.lineTo(mirLC.x + lHalf, mirLC.y - lYOff * 0.3);
+  tCtx.stroke();
+
+  tCtx.restore();
+}
+
+function manualCapture() {
+  doCapture(lastSmile);
+}
+
+function renderCollection() {
+  const grid = document.getElementById('collection-grid');
+  document.getElementById('col-count').textContent = photos.length + ' 枚';
+  if (photos.length === 0) {
+    grid.innerHTML = '<div class="empty-collection" style="grid-column:1/-1">まだ写真がありません。笑って撮ってみよう！</div>';
+    return;
+  }
+  grid.innerHTML = photos.map((p, i) => `
+    <div class="photo-thumb" onclick="downloadPhoto(${i})" title="クリックでダウンロード">
+      <img src="${p.url}" alt="スマイル写真 ${p.time}">
+      <div class="smile-score">${p.score}%</div>
+      <div class="timestamp">${p.time}</div>
+    </div>
+  `).join('');
+}
+
+function downloadPhoto(i) {
+  const a = document.createElement('a');
+  a.href = photos[i].url;
+  a.download = 'hanoji_smile_' + photos[i].time.replace(/:/g,'') + '.jpg';
+  a.click();
+}
+</script>
+</body>
+</html>
